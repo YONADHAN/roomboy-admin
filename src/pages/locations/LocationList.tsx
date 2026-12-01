@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { useDebounce } from '@/hooks/useDebounce';
 import { keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { getErrorMessage } from '@/api/errors';
 
 const LocationList = () => {
     const queryClient = useQueryClient();
@@ -29,8 +30,8 @@ const LocationList = () => {
             queryClient.invalidateQueries({ queryKey: ['locations'] });
             toast.success('Status updated successfully');
         },
-        onError: () => {
-            toast.error('Failed to update status');
+        onError: (error) => {
+            toast.error(getErrorMessage(error, 'Failed to update status'));
         }
     });
 
@@ -44,8 +45,9 @@ const LocationList = () => {
             toast.success('Location deleted successfully');
             closeDeleteModal();
         },
-        onError: () => {
-            toast.error('Failed to delete location');
+        onError: (error) => {
+            // e.g. "This location is used by 3 properties…"
+            toast.error(getErrorMessage(error, 'Failed to delete location'));
             closeDeleteModal();
         }
     });

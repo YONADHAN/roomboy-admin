@@ -1,44 +1,39 @@
 import api from '@/api/axios';
+import type { IFieldDefinition as AdminFieldDefinition } from '@/services/field-definition.service';
+import type { PersistedAttributes } from '@/lib/attributes';
 
-export interface IFieldDefinition {
-    _id: string;
-    entityType: 'property' | 'product' | 'service';
-    fieldKey: string;
-    label: string;
-    dataType: 'string' | 'number' | 'boolean' | 'select' | 'multi-select';
-    required: boolean;
-    options?: string[];
-    rules?: {
-        min?: number;
-        max?: number;
-        regex?: string;
-    };
-    isActive: boolean;
-    createdAt: string;
-}
+export type IFieldDefinition = Omit<AdminFieldDefinition, 'updatedAt'> & { updatedAt?: string };
 
+/** Shape returned by GET /api/v1/public/properties (see roomboy-api PublicPropertyDTO). */
 export interface IProperty {
     _id: string;
     propertyId: string;
+    slug: string;
     title: string;
-    entityType: 'property';
-    attributes: Record<string, any>;
-    location?: {
+    price: number;
+    mainImage: string;
+    images: string[];
+    location: {
+        city: string;
+        address: string;
+    };
+    address: {
+        street?: string;
         city?: string;
         locality?: string;
-        latitude?: number;
-        longitude?: number;
     };
-    images: string[];
-    status: 'active' | 'blocked' | 'pending';
-    isDeleted: boolean;
+    coordinates?: {
+        lat: number;
+        lng: number;
+    };
+    attributes: PersistedAttributes;
     createdAt: string;
     updatedAt: string;
 }
 
 export interface IPropertyListResponse {
     data: IProperty[];
-    pagination: {
+    meta: {
         page: number;
         limit: number;
         total: number;
@@ -46,17 +41,20 @@ export interface IPropertyListResponse {
     };
 }
 
+export type FilterValue = string | number | boolean | string[];
+
 export interface IPropertyQueryParams {
     city?: string;
     locality?: string;
     search?: string;
     page?: number;
     limit?: number;
-    [key: string]: any; // For dynamic attribute filters
+    [key: string]: FilterValue | undefined; // For dynamic attribute filters
 }
 
 export const getPublicProperties = async (params: IPropertyQueryParams = {}): Promise<IPropertyListResponse> => {
-    const res = await api.get('/api/v1/public/properties', { params });
+    // Repeat array params (?amenities=a&amenities=b) as the API expects.
+    const res = await api.get('/api/v1/public/properties', { params, paramsSerializer: { indexes: null } });
     return res.data;
 };
 
@@ -66,7 +64,7 @@ export const getPublicPropertyById = async (id: string): Promise<IProperty> => {
 };
 
 export const getPublicPropertyBySlug = async (slug: string): Promise<IProperty> => {
-    const res = await api.get(`/api/v1/public/properties/slug/${slug}`);
+    const res = await api.get(`/api/v1/public/properties/slug/${encodeURIComponent(slug)}`);
     return res.data;
 };
 

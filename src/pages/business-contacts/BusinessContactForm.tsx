@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input';
 import { ArrowLeft, Save, Loader2, Plus, Trash2, Facebook, Instagram, Twitter, Linkedin, MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { getErrorMessage } from '@/api/errors';
 
 const ContactSchema = Yup.object().shape({
   displayName: Yup.string().min(2, 'Name is too short').required('Business name is required'),
@@ -30,7 +32,7 @@ const ContactSchema = Yup.object().shape({
   isActive: Yup.boolean().default(true),
 });
 
-const socialIcons: Record<string, any> = {
+const socialIcons: Record<string, ReactNode> = {
   facebook: <Facebook className="h-4 w-4" />,
   instagram: <Instagram className="h-4 w-4" />,
   twitter: <Twitter className="h-4 w-4" />,
@@ -59,10 +61,8 @@ const BusinessContactForm = () => {
       toast.success(`Contact ${isEdit ? 'updated' : 'created'} successfully`);
       navigate('/business-contacts');
     },
-    onError: (err: any) => {
-      console.error('Contact error:', err);
-      const message = err.response?.data?.message || err.message || 'Something went wrong';
-      toast.error(message);
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err));
     }
   });
 

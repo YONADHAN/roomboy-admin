@@ -5,7 +5,6 @@ export const signinValidationSchema = Yup.object({
     .email('Invalid email address')
     .required('Email is required'),
 
-  password: Yup.string()
-    .min(6, 'Password must be at least 6 characters')
-    .required('Password is required'),
+  // Length rules are enforced when the password is set; at sign-in only require a value.
+  password: Yup.string().required('Password is required'),
 })

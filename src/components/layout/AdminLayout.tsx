@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { AdminNavbar } from './AdminNavbar'
 import { AdminSidebar } from './AdminSidebar'
 import { ThemeProvider } from '@/components/theme-provider'
+import { useSessionCheck } from '@/hooks/useAuth'
 
 export const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+    useSessionCheck()
 
     return (
         <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">

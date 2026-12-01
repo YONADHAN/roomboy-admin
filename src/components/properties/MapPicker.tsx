@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
@@ -12,7 +12,7 @@ import { toast } from 'react-hot-toast'
 import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
 
-let DefaultIcon = L.icon({
+const DefaultIcon = L.icon({
     iconUrl: icon,
     shadowUrl: iconShadow,
     iconSize: [25, 41],
@@ -39,7 +39,11 @@ function LocationMarker({ value, onChange }: MapPickerProps) {
 // Component to programmatically move the map
 function MapController({ center }: { center: { lat: number, lng: number } }) {
     const map = useMap()
-    map.flyTo(center, 13)
+    const { lat, lng } = center
+    // Only move the map when the coordinates change (not on every parent re-render).
+    useEffect(() => {
+        map.flyTo({ lat, lng }, map.getZoom())
+    }, [map, lat, lng])
     return null
 }
 
@@ -118,7 +122,13 @@ const MapPicker = ({ value, onChange }: MapPickerProps) => {
                         className="pl-9 bg-white dark:bg-neutral-950"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                        onKeyDown={(e) => {
+                            // Enter must search, not submit the surrounding property form.
+                            if (e.key === 'Enter') {
+                                e.preventDefault()
+                                handleSearch()
+                            }
+                        }}
                     />
                 </div>
                 <Button

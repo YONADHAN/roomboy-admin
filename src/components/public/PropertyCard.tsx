@@ -10,7 +10,7 @@ export const PropertyCard = ({ property, onClick }: PropertyCardProps) => {
 
     return (
         <div
-            onClick={() => onClick(property.propertyId)}
+            onClick={() => onClick(property.slug || property.propertyId)}
             className="border rounded-lg p-4 hover:shadow-lg transition-shadow cursor-pointer bg-white"
         >
             {/* Images */}
@@ -28,7 +28,7 @@ export const PropertyCard = ({ property, onClick }: PropertyCardProps) => {
             {/* Location */}
             {property.location && (
                 <p className="text-sm text-gray-600 mb-2">
-                    {property.location.locality && `${property.location.locality}, `}
+                    {property.location.address && `${property.location.address}, `}
                     {property.location.city}
                 </p>
             )}

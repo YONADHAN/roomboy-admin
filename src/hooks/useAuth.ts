@@ -1,24 +1,25 @@
-import { useMutation } from '@tanstack/react-query'
-import { signinApi, logoutApi } from '@/services/auth.service'
+import { useEffect } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { signinApi, logoutApi, meApi } from '@/services/auth.service'
 import { useDispatch } from 'react-redux'
 import { setUser, clearUser } from '@/store/auth.slice'
 import toast from 'react-hot-toast'
-import { AxiosError } from 'axios'
+import { getErrorMessage } from '@/api/errors'
 
 export const useLogout = () => {
   const dispatch = useDispatch()
+  const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: logoutApi,
-    onSuccess: () => {
-      dispatch(clearUser())
-      // navigate('/signin') // PrivateRoute will handle redirect, but explicit is fine too
-    },
     onError: (error) => {
-      console.error('Logout failed', error)
-      // Force logout on client side even if server fails
+      console.error('Logout request failed', error)
+    },
+    // Always clear client state, even if the server call failed.
+    onSettled: () => {
       dispatch(clearUser())
-    }
+      queryClient.clear()
+    },
   })
 }
 
@@ -32,11 +33,25 @@ export const useSignin = () => {
       toast.success('Signed in successfully')
     },
     onError: (error: unknown) => {
-      if (error instanceof AxiosError) {
-        toast.error(
-          error?.response?.data?.message || 'Invalid email or password'
-        )
-      }
+      toast.error(getErrorMessage(error, 'Invalid email or password'))
     },
   })
+}
+
+/**
+ * Confirms the persisted session with the server once per page load and keeps the
+ * stored user in sync. A 401 is handled by the axios interceptor (refresh or sign-out).
+ */
+export const useSessionCheck = () => {
+  const dispatch = useDispatch()
+  const { data } = useQuery({
+    queryKey: ['auth', 'me'],
+    queryFn: meApi,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  })
+
+  useEffect(() => {
+    if (data) dispatch(setUser(data))
+  }, [data, dispatch])
 }

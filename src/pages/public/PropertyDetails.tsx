@@ -88,12 +88,12 @@ export const PropertyDetails = () => {
                             <div className="mb-6">
                                 <h2 className="text-lg font-semibold text-gray-700 mb-2">Location</h2>
                                 <p className="text-gray-600">
-                                    {property.location.locality && `${property.location.locality}, `}
+                                    {property.location.address && `${property.location.address}, `}
                                     {property.location.city}
                                 </p>
-                                {property.location.latitude && property.location.longitude && (
+                                {property.coordinates && (
                                     <p className="text-sm text-gray-500 mt-1">
-                                        Coordinates: {property.location.latitude}, {property.location.longitude}
+                                        Coordinates: {property.coordinates.lat}, {property.coordinates.lng}
                                     </p>
                                 )}
                             </div>

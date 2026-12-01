@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { ArrowLeft, Save, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
+import { getErrorMessage } from '@/api/errors';
 
 const LocationSchema = Yup.object().shape({
     name: Yup.string()
@@ -47,10 +48,8 @@ const LocationForm = () => {
             toast.success(`Location ${isEdit ? 'updated' : 'created'} successfully`);
             navigate('/locations');
         },
-        onError: (err: any) => {
-            console.error('Location creation error:', err);
-            const message = err.response?.data?.message || err.message || 'Something went wrong';
-            toast.error(message);
+        onError: (err: unknown) => {
+            toast.error(getErrorMessage(err));
         }
     });
 

@@ -24,13 +24,14 @@ export const MultiSelectField: React.FC<DynamicFieldProps> = ({
     }
 
     return (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" role="group" id={definition.fieldKey} aria-labelledby={`${definition.fieldKey}-label`}>
             {definition.options.map((option) => {
                 const isSelected = selectedValues.includes(option)
                 return (
                     <button
                         key={option}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => toggleOption(option)}
                         disabled={disabled}
                         className={`

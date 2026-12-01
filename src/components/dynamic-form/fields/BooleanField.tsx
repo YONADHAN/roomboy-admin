@@ -2,7 +2,6 @@ import React from 'react'
 import type { DynamicFieldProps } from '../types'
 
 export const BooleanField: React.FC<DynamicFieldProps> = ({
-    // @ts-ignore
     definition,
     value,
     onChange,
@@ -14,7 +13,9 @@ export const BooleanField: React.FC<DynamicFieldProps> = ({
         <button
             type="button"
             role="switch"
+            id={definition.fieldKey}
             aria-checked={isChecked}
+            aria-labelledby={`${definition.fieldKey}-label`}
             onClick={() => !disabled && onChange(!isChecked)}
             disabled={disabled}
             className={`
@@ -23,7 +24,7 @@ export const BooleanField: React.FC<DynamicFieldProps> = ({
                 ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
             `}
         >
-            <span className="sr-only">Use setting</span>
+            <span className="sr-only">{definition.label}</span>
             <span
                 aria-hidden="true"
                 className={`

@@ -1,12 +1,24 @@
 import api from '@/api/axios'
+import type { PersistedAttributes } from '@/lib/attributes'
+
+export type PropertyStatus = 'active' | 'blocked' | 'pending'
+
+export interface IPropertyLocationRef {
+    _id: string
+    name: string
+    city: string
+    slug: string
+}
 
 export interface IProperty {
     _id: string
     propertyId: string
+    slug?: string
     title: string
     entityType: 'property'
-    attributes: Record<string, any>
-    location: any // Populated location or ID
+    attributes: PersistedAttributes
+    /** ObjectId string, or the populated location in list responses. */
+    location: string | IPropertyLocationRef | null
     address: {
         street?: string
         city?: string
@@ -17,7 +29,7 @@ export interface IProperty {
         lng: number
     }
     images: string[]
-    status: 'active' | 'blocked' | 'pending'
+    status: PropertyStatus
     isDeleted: boolean
     createdAt: string
     updatedAt: string
@@ -35,7 +47,7 @@ export interface IPropertyResponse {
 
 export interface ICreatePropertyDTO {
     title: string
-    status: 'active' | 'blocked' | 'pending'
+    status: PropertyStatus
     location: string // ObjectId
     address: {
         street?: string
@@ -47,21 +59,14 @@ export interface ICreatePropertyDTO {
         lng: number
     }
     images: string[]
-    attributes: Record<string, any>
+    attributes: PersistedAttributes
 }
 
-export interface IUpdatePropertyDTO {
-    title?: string
-    attributes?: Record<string, any>
-    location?: {
-        city?: string
-        locality?: string
-        latitude?: number
-        longitude?: number
-    }
-    images?: string[]
-    status?: 'active' | 'blocked' | 'pending'
-}
+/** PUT semantics: send the fields to change; `attributes` replaces all active attributes. */
+export type IUpdatePropertyDTO = Partial<ICreatePropertyDTO>
+
+export const locationIdOf = (location: IProperty['location']): string =>
+    typeof location === 'string' ? location : location?._id ?? ''
 
 export const getProperties = async (params: {
     page?: number
@@ -91,7 +96,7 @@ export const updateProperty = async (id: string, data: IUpdatePropertyDTO): Prom
 
 export const updatePropertyStatus = async (
     id: string,
-    status: 'active' | 'blocked' | 'pending'
+    status: PropertyStatus
 ): Promise<IProperty> => {
     const res = await api.patch(`/api/v1/admin/properties/${id}/status`, { status })
     return res.data

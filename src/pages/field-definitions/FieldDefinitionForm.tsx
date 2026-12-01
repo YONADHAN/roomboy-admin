@@ -7,6 +7,7 @@ import {
     updateFieldDefinition,
     type ICreateFieldDefinitionDTO,
 } from '@/services/field-definition.service'
+import { getErrorMessage } from '@/api/errors'
 
 const FieldDefinitionForm = () => {
     const { id } = useParams<{ id: string }>()
@@ -46,7 +47,7 @@ const FieldDefinitionForm = () => {
                         rules: data.rules,
                     })
                 } catch (error) {
-                    toast.error('Failed to fetch field definition')
+                    toast.error(getErrorMessage(error, 'Failed to fetch field definition'))
                     navigate('/field-definitions')
                 }
             }
@@ -109,16 +110,21 @@ const FieldDefinitionForm = () => {
         try {
             if (isEditMode) {
                 // fieldKey and entityType cannot be updated
-                const { fieldKey, entityType, ...updateData } = formData
-                await updateFieldDefinition(id!, updateData)
+                await updateFieldDefinition(id!, {
+                    label: formData.label,
+                    dataType: formData.dataType,
+                    required: formData.required,
+                    options: formData.options,
+                    rules: formData.rules,
+                })
                 toast.success('Field definition updated successfully')
             } else {
                 await createFieldDefinition(formData)
                 toast.success('Field definition created successfully')
             }
             navigate('/field-definitions')
-        } catch (error: any) {
-            toast.error(error.response?.data?.message || 'Something went wrong')
+        } catch (error) {
+            toast.error(getErrorMessage(error))
         } finally {
             setLoading(false)
         }

@@ -1,40 +1,47 @@
-import { useState, useEffect } from 'react';
-import type { IFieldDefinition } from '@/services/public-property.service';
+import { useState } from 'react';
+import type { FilterValue, IFieldDefinition } from '@/services/public-property.service';
+
+type Filters = Record<string, FilterValue | undefined>;
 
 interface DynamicFiltersProps {
     fieldDefinitions: IFieldDefinition[];
-    onFilterChange: (filters: Record<string, any>) => void;
+    onFilterChange: (filters: Filters) => void;
 }
 
 export const DynamicFilters = ({ fieldDefinitions, onFilterChange }: DynamicFiltersProps) => {
-    const [filters, setFilters] = useState<Record<string, any>>({});
+    const [filters, setFilters] = useState<Filters>({});
 
-    useEffect(() => {
-        onFilterChange(filters);
-    }, [filters]);
+    // Notify the parent directly from the event handlers (no effect needed).
+    const update = (next: Filters) => {
+        setFilters(next);
+        onFilterChange(next);
+    };
 
-    const handleFilterChange = (fieldKey: string, value: any) => {
-        setFilters((prev) => ({
-            ...prev,
-            [fieldKey]: value,
-        }));
+    const handleFilterChange = (fieldKey: string, value: FilterValue | undefined) => {
+        const next = { ...filters };
+        if (value === undefined || value === false) delete next[fieldKey];
+        else next[fieldKey] = value;
+        update(next);
     };
 
     const handleMinMaxChange = (fieldKey: string, type: 'min' | 'max', value: string) => {
         const key = `${fieldKey}_${type}`;
-        setFilters((prev) => {
-            const newFilters = { ...prev };
-            if (value === '') {
-                delete newFilters[key];
-            } else {
-                newFilters[key] = Number(value);
-            }
-            return newFilters;
-        });
+        const next = { ...filters };
+        if (value === '') {
+            delete next[key];
+        } else {
+            next[key] = Number(value);
+        }
+        update(next);
     };
 
     const clearFilters = () => {
-        setFilters({});
+        update({});
+    };
+
+    const textValue = (key: string) => {
+        const value = filters[key];
+        return typeof value === 'string' || typeof value === 'number' ? value : '';
     };
 
     return (
@@ -62,14 +69,14 @@ export const DynamicFilters = ({ fieldDefinitions, onFilterChange }: DynamicFilt
                                         <input
                                             type="number"
                                             placeholder="Min"
-                                            value={filters[`${field.fieldKey}_min`] || ''}
+                                            value={textValue(`${field.fieldKey}_min`)}
                                             onChange={(e) => handleMinMaxChange(field.fieldKey, 'min', e.target.value)}
                                             className="w-1/2 px-3 py-2 border rounded-md text-sm"
                                         />
                                         <input
                                             type="number"
                                             placeholder="Max"
-                                            value={filters[`${field.fieldKey}_max`] || ''}
+                                            value={textValue(`${field.fieldKey}_max`)}
                                             onChange={(e) => handleMinMaxChange(field.fieldKey, 'max', e.target.value)}
                                             className="w-1/2 px-3 py-2 border rounded-md text-sm"
                                         />
@@ -83,7 +90,7 @@ export const DynamicFilters = ({ fieldDefinitions, onFilterChange }: DynamicFilt
                                     <input
                                         type="checkbox"
                                         id={field.fieldKey}
-                                        checked={filters[field.fieldKey] || false}
+                                        checked={filters[field.fieldKey] === true}
                                         onChange={(e) => handleFilterChange(field.fieldKey, e.target.checked)}
                                         className="w-4 h-4 text-blue-600 rounded"
                                     />
@@ -100,7 +107,7 @@ export const DynamicFilters = ({ fieldDefinitions, onFilterChange }: DynamicFilt
                                         {field.label}
                                     </label>
                                     <select
-                                        value={filters[field.fieldKey] || ''}
+                                        value={textValue(field.fieldKey)}
                                         onChange={(e) => handleFilterChange(field.fieldKey, e.target.value || undefined)}
                                         className="w-full px-3 py-2 border rounded-md text-sm"
                                     >
@@ -122,7 +129,7 @@ export const DynamicFilters = ({ fieldDefinitions, onFilterChange }: DynamicFilt
                                     </label>
                                     <select
                                         multiple
-                                        value={filters[field.fieldKey] || []}
+                                        value={Array.isArray(filters[field.fieldKey]) ? (filters[field.fieldKey] as string[]) : []}
                                         onChange={(e) => {
                                             const selected = Array.from(e.target.selectedOptions, (option) => option.value);
                                             handleFilterChange(field.fieldKey, selected.length > 0 ? selected : undefined);
@@ -147,7 +154,7 @@ export const DynamicFilters = ({ fieldDefinitions, onFilterChange }: DynamicFilt
                                     </label>
                                     <input
                                         type="text"
-                                        value={filters[field.fieldKey] || ''}
+                                        value={textValue(field.fieldKey)}
                                         onChange={(e) => handleFilterChange(field.fieldKey, e.target.value || undefined)}
                                         className="w-full px-3 py-2 border rounded-md text-sm"
                                         placeholder={`Enter ${field.label.toLowerCase()}`}

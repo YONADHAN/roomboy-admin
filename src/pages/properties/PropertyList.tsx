@@ -2,12 +2,16 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { getProperties, updatePropertyStatus, deleteProperty } from '@/services/property.service'
+import { getProperties, updatePropertyStatus, deleteProperty, type IProperty } from '@/services/property.service'
+import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Plus, Edit2, Power, Trash2, Search } from 'lucide-react'
 import { useDebounce } from '@/hooks/useDebounce'
 import ConfirmationModal from '@/components/common/ConfirmationModal'
+
+const locationLabel = (location: IProperty['location']) =>
+    location && typeof location === 'object' ? `${location.name}, ${location.city}` : 'Unknown location'
 
 const PropertyList = () => {
     const queryClient = useQueryClient()
@@ -31,7 +35,7 @@ const PropertyList = () => {
             toast.success(`Property ${newStatus === 'active' ? 'activated' : 'blocked'} successfully`)
             queryClient.invalidateQueries({ queryKey: ['admin-properties'] })
         } catch (error) {
-            toast.error('Failed to update status')
+            toast.error(getErrorMessage(error, 'Failed to update status'))
         }
     }
 
@@ -60,7 +64,7 @@ const PropertyList = () => {
             queryClient.invalidateQueries({ queryKey: ['admin-properties'] })
             closeDeleteModal()
         } catch (error) {
-            toast.error('Failed to delete property')
+            toast.error(getErrorMessage(error, 'Failed to delete property'))
         } finally {
             setIsDeleting(false)
         }
@@ -133,7 +137,7 @@ const PropertyList = () => {
                                         <tr key={property._id} className='hover:bg-blue-50/50 dark:hover:bg-neutral-800/60 transition-colors'>
                                             <td className='px-6 py-4 font-medium text-slate-900 dark:text-neutral-100'>{property.title}</td>
                                             <td className='px-6 py-4 text-slate-600 dark:text-neutral-400'>
-                                                {property.location?.name || 'Unknown'}, {property.location?.city}
+                                                {locationLabel(property.location)}
                                             </td>
                                             <td className='px-6 py-4'>
                                                 <span
@@ -189,7 +193,7 @@ const PropertyList = () => {
                                         <div>
                                             <h3 className="font-medium text-slate-900 dark:text-neutral-100">{property.title}</h3>
                                             <p className="text-sm text-slate-500 dark:text-neutral-400 mt-1">
-                                                {property.location?.name || 'Unknown'}, {property.location?.city}
+                                                {locationLabel(property.location)}
                                             </p>
                                         </div>
                                         <span

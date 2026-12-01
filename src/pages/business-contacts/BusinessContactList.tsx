@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Plus, Edit2, Power, ChevronLeft, ChevronRight, Mail, Phone, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { getErrorMessage } from '@/api/errors';
 
 const BusinessContactList = () => {
     const queryClient = useQueryClient();
@@ -23,8 +24,8 @@ const BusinessContactList = () => {
             queryClient.invalidateQueries({ queryKey: ['business-contacts'] });
             toast.success('Status updated successfully');
         },
-        onError: () => {
-            toast.error('Failed to update status');
+        onError: (error) => {
+            toast.error(getErrorMessage(error, 'Failed to update status'));
         }
     });
 
@@ -34,8 +35,8 @@ const BusinessContactList = () => {
             queryClient.invalidateQueries({ queryKey: ['business-contacts'] });
             toast.success('Contact deleted successfully');
         },
-        onError: () => {
-            toast.error('Failed to delete contact');
+        onError: (error) => {
+            toast.error(getErrorMessage(error, 'Failed to delete contact'));
         }
     });
 

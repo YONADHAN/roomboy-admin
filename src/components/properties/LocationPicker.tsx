@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getLocations } from '@/services/location.service'
+import { getLocations, getLocationById } from '@/services/location.service'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -28,27 +28,49 @@ export const LocationPicker = ({ value, onChange, disabled }: LocationPickerProp
     const [locations, setLocations] = useState<{ label: string; value: string }[]>([])
     const [loading, setLoading] = useState(false)
 
+    const [selectedFallback, setSelectedFallback] = useState<{ label: string; value: string } | null>(null)
+
     useEffect(() => {
+        let cancelled = false
         const fetchLocations = async () => {
             setLoading(true)
             try {
                 // Fetch all active locations
                 const res = await getLocations({ isActive: true, limit: 100, page: 1 })
-                const formatted = res.data.map((loc: any) => ({
+                if (cancelled) return
+                setLocations(res.data.map((loc) => ({
                     label: `${loc.name}, ${loc.city}`,
                     value: loc._id,
-                }))
-                setLocations(formatted)
+                })))
             } catch (error) {
                 console.error('Failed to fetch locations', error)
             } finally {
-                setLoading(false)
+                if (!cancelled) setLoading(false)
             }
         }
         fetchLocations()
+        return () => {
+            cancelled = true
+        }
     }, [])
 
-    const selectedLabel = locations.find((l) => l.value === value)?.label
+    // A property may reference a location that is now inactive (not in the active list).
+    useEffect(() => {
+        if (!value || loading || locations.some((l) => l.value === value)) return
+        let cancelled = false
+        getLocationById(value)
+            .then((loc) => {
+                if (!cancelled) setSelectedFallback({ label: `${loc.name}, ${loc.city} (inactive)`, value: loc._id })
+            })
+            .catch(() => undefined)
+        return () => {
+            cancelled = true
+        }
+    }, [value, loading, locations])
+
+    const selectedLabel =
+        locations.find((l) => l.value === value)?.label ??
+        (selectedFallback?.value === value ? selectedFallback.label : undefined)
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
@@ -60,7 +82,7 @@ export const LocationPicker = ({ value, onChange, disabled }: LocationPickerProp
                     className="w-full justify-between bg-white dark:bg-neutral-950 border-slate-300 dark:border-neutral-800"
                     disabled={disabled || loading}
                 >
-                    {value ? selectedLabel : "Select location..."}
+                    {value ? selectedLabel ?? 'Loading…' : "Select location..."}
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
             </PopoverTrigger>

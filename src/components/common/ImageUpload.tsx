@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { uploadImageToCloudinary } from '@/services/upload.service'
 import { toast } from 'react-hot-toast'
 
@@ -18,6 +18,9 @@ interface ActiveUpload {
     progress: number // Just a placeholder for now, since simple fetch/axios doesn't always track perfectly without config
 }
 
+const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_SIZE_BYTES = 5 * 1024 * 1024
+
 const ImageUpload = ({
     images,
     onUploadStart,
@@ -27,6 +30,18 @@ const ImageUpload = ({
 }: ImageUploadProps) => {
     const [activeUploads, setActiveUploads] = useState<ActiveUpload[]>([])
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const previewsRef = useRef<Set<string>>(new Set())
+
+    // Release any object URLs still alive when the component unmounts.
+    useEffect(() => {
+        const previews = previewsRef.current
+        return () => previews.forEach((url) => URL.revokeObjectURL(url))
+    }, [])
+
+    const releasePreview = (url: string) => {
+        URL.revokeObjectURL(url)
+        previewsRef.current.delete(url)
+    }
 
     const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || [])
@@ -37,8 +52,18 @@ const ImageUpload = ({
 
         // Start uploads
         files.forEach((file) => {
-            const uploadId = Math.random().toString(36).substring(7)
+            if (!ACCEPTED_TYPES.includes(file.type)) {
+                toast.error(`${file.name}: only JPG, PNG and WEBP images are allowed`)
+                return
+            }
+            if (file.size > MAX_SIZE_BYTES) {
+                toast.error(`${file.name}: file is larger than 5MB`)
+                return
+            }
+
+            const uploadId = crypto.randomUUID()
             const previewUrl = URL.createObjectURL(file)
+            previewsRef.current.add(previewUrl)
 
             // 1. Update Local State
             setActiveUploads((prev) => [
@@ -56,6 +81,7 @@ const ImageUpload = ({
                     onUploadSuccess(url)
                     // Remove from active uploads
                     setActiveUploads((prev) => prev.filter((u) => u.id !== uploadId))
+                    releasePreview(previewUrl)
                 })
                 .catch((error) => {
                     // Error
@@ -63,6 +89,7 @@ const ImageUpload = ({
                     onUploadError(error)
                     // Remove from active uploads (or keep with error state if we wanted retry, but simpler to remove)
                     setActiveUploads((prev) => prev.filter((u) => u.id !== uploadId))
+                    releasePreview(previewUrl)
                     toast.error(`Failed to upload ${file.name}`)
                 })
         })
@@ -126,7 +153,7 @@ const ImageUpload = ({
                         ref={fileInputRef}
                         type="file"
                         multiple
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         className="hidden"
                         onChange={handleFileSelect}
                     />

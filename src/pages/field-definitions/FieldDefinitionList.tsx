@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Plus, Edit2, Power, Trash2 } from 'lucide-react'
 import ConfirmationModal from '@/components/common/ConfirmationModal'
+import { getErrorMessage } from '@/api/errors'
 
 const FieldDefinitionList = () => {
     const [fields, setFields] = useState<IFieldDefinition[]>([])
@@ -21,21 +22,21 @@ const FieldDefinitionList = () => {
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
 
-    const fetchFields = async () => {
+    const fetchFields = useCallback(async () => {
         setLoading(true)
         try {
             const res = await getFieldDefinitions({ entityType, limit: 100 })
             setFields(res.data)
         } catch (error) {
-            toast.error('Failed to fetch field definitions')
+            toast.error(getErrorMessage(error, 'Failed to fetch field definitions'))
         } finally {
             setLoading(false)
         }
-    }
+    }, [entityType])
 
     useEffect(() => {
         fetchFields()
-    }, [entityType])
+    }, [fetchFields])
 
     const handleToggleStatus = async (id: string) => {
         try {
@@ -43,7 +44,7 @@ const FieldDefinitionList = () => {
             toast.success('Status updated')
             fetchFields()
         } catch (error) {
-            toast.error('Failed to update status')
+            toast.error(getErrorMessage(error, 'Failed to update status'))
         }
     }
 
@@ -63,11 +64,11 @@ const FieldDefinitionList = () => {
         setIsDeleting(true)
         try {
             await deleteFieldDefinition(itemToDelete)
-            toast.success('Field definition deleted associated')
+            toast.success('Field definition deleted')
             fetchFields()
             closeDeleteModal()
         } catch (error) {
-            toast.error('Failed to delete field definition')
+            toast.error(getErrorMessage(error, 'Failed to delete field definition'))
         } finally {
             setIsDeleting(false)
         }

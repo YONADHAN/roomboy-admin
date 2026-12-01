@@ -5,6 +5,7 @@ import {
     createProperty,
     getPropertyById,
     updateProperty,
+    locationIdOf,
     type ICreatePropertyDTO,
 } from '@/services/property.service'
 import {
@@ -15,6 +16,13 @@ import ImageUpload from '@/components/common/ImageUpload'
 import { LocationPicker } from '@/components/properties/LocationPicker'
 import MapPicker from '@/components/properties/MapPicker'
 import { DynamicField } from '@/components/dynamic-form/DynamicField'
+import type { AttributeValue } from '@/components/dynamic-form/types'
+import { buildAttributePayload, initialAttributeValues, type AttributeMap } from '@/lib/attributes'
+import { getErrorMessage, getFieldErrors } from '@/api/errors'
+
+type PropertyFormState = Omit<ICreatePropertyDTO, 'attributes'> & { attributes: AttributeMap }
+
+const DEFAULT_COORDINATES = { lat: 12.9716, lng: 77.5946 } // Bangalore
 
 const PropertyForm = () => {
     const { id } = useParams<{ id: string }>()
@@ -24,9 +32,10 @@ const PropertyForm = () => {
     const [loading, setLoading] = useState(false)
     const [uploadCount, setUploadCount] = useState(0)
     const [fieldDefinitions, setFieldDefinitions] = useState<IFieldDefinition[]>([])
+    const [attributeErrors, setAttributeErrors] = useState<Record<string, string>>({})
 
     // New Form Data Structure
-    const [formData, setFormData] = useState<ICreatePropertyDTO>({
+    const [formData, setFormData] = useState<PropertyFormState>({
         title: '',
         status: 'pending',
         location: '', // ObjectId
@@ -35,61 +44,58 @@ const PropertyForm = () => {
             city: '',
             locality: '',
         },
-        coordinates: {
-            lat: 12.9716, // Default Bangalore
-            lng: 77.5946
-        },
+        coordinates: DEFAULT_COORDINATES,
         images: [],
         attributes: {},
     })
 
     // Fetch field definitions and property data (if edit)
     useEffect(() => {
+        let cancelled = false
+
         const init = async () => {
             setLoading(true)
             try {
                 // 1. Fetch Field Definitions
                 const fieldsRes = await getFieldDefinitions({ entityType: 'property', isActive: true, limit: 100 })
                 const definitions = fieldsRes.data
+                const property = id ? await getPropertyById(id) : null
+                if (cancelled) return
+
                 setFieldDefinitions(definitions)
 
-                // 2. If Edit Mode, Fetch Property
-                if (isEditMode) {
-                    const property = await getPropertyById(id)
+                // 2. If Edit Mode, fill the form; otherwise initialise empty attributes
+                if (property) {
                     setFormData({
                         title: property.title,
                         status: property.status,
-                        location: (property.location as any)?._id || property.location || '', // Handle population or ID
+                        location: locationIdOf(property.location),
                         address: {
                             street: property.address?.street || '',
                             city: property.address?.city || '',
                             locality: property.address?.locality || '',
                         },
-                        coordinates: property.coordinates || { lat: 12.9716, lng: 77.5946 },
-                        attributes: property.attributes || {},
+                        coordinates: property.coordinates || DEFAULT_COORDINATES,
+                        attributes: { ...initialAttributeValues(definitions), ...property.attributes },
                         images: property.images || [],
                     })
                 } else {
-                    // Initialize attributes for create mode
-                    const initialAttributes: Record<string, any> = {}
-                    definitions.forEach(def => {
-                        if (def.dataType === 'boolean') initialAttributes[def.fieldKey] = false;
-                        if (def.dataType === 'string' || def.dataType === 'number') initialAttributes[def.fieldKey] = '';
-                        if (def.dataType === 'select') initialAttributes[def.fieldKey] = '';
-                        if (def.dataType === 'multi-select') initialAttributes[def.fieldKey] = [];
-
-                    })
-                    setFormData(prev => ({ ...prev, attributes: initialAttributes }))
+                    setFormData(prev => ({ ...prev, attributes: initialAttributeValues(definitions) }))
                 }
             } catch (error) {
-                toast.error('Failed to load form data')
+                if (cancelled) return
+                toast.error(getErrorMessage(error, 'Failed to load form data'))
                 navigate('/properties')
             } finally {
-                setLoading(false)
+                if (!cancelled) setLoading(false)
             }
         }
         init()
-    }, [id, isEditMode, navigate])
+
+        return () => {
+            cancelled = true
+        }
+    }, [id, navigate])
 
     const handleStaticChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value } = e.target
@@ -110,7 +116,13 @@ const PropertyForm = () => {
         }))
     }
 
-    const handleAttributeChange = (key: string, value: any) => {
+    const handleAttributeChange = (key: string, value: AttributeValue) => {
+        setAttributeErrors((prev) => {
+            if (!prev[key]) return prev
+            const next = { ...prev }
+            delete next[key]
+            return next
+        })
         setFormData((prev) => ({
             ...prev,
             attributes: {
@@ -150,31 +162,36 @@ const PropertyForm = () => {
             return
         }
 
+        const { attributes, errors } = buildAttributePayload(fieldDefinitions, formData.attributes)
+        setAttributeErrors(errors)
+        if (Object.keys(errors).length > 0) {
+            toast.error('Please fix the highlighted property details')
+            return
+        }
+
         setLoading(true)
 
         try {
-            // Clean up attributes before sending
-            const cleanedAttributes = { ...formData.attributes };
-            fieldDefinitions.forEach(def => {
-                if (def.dataType === 'number' && typeof cleanedAttributes[def.fieldKey] === 'string' && cleanedAttributes[def.fieldKey] !== '') {
-                    cleanedAttributes[def.fieldKey] = Number(cleanedAttributes[def.fieldKey]);
-                }
-            });
+            const payload: ICreatePropertyDTO = { ...formData, attributes }
 
-            const payload = { ...formData, attributes: cleanedAttributes };
-
-            if (isEditMode) {
-                // @ts-ignore
-                await updateProperty(id!, payload)
+            if (id) {
+                await updateProperty(id, payload)
                 toast.success('Property updated successfully')
             } else {
                 await createProperty(payload)
                 toast.success('Property created successfully')
             }
             navigate('/properties')
-        } catch (error: any) {
-            toast.error(error.response?.data?.message || 'Something went wrong')
-            console.error(error.response?.data)
+        } catch (error) {
+            // Show attribute errors returned by the API next to their fields.
+            const fieldErrors = getFieldErrors(error)
+            const attributeFieldErrors = Object.fromEntries(
+                Object.entries(fieldErrors)
+                    .filter(([path]) => path.startsWith('attributes.'))
+                    .map(([path, message]) => [path.slice('attributes.'.length), message])
+            )
+            setAttributeErrors(attributeFieldErrors)
+            toast.error(getErrorMessage(error))
         } finally {
             setLoading(false)
         }
@@ -305,6 +322,7 @@ const PropertyForm = () => {
                                     value={formData.attributes?.[field.fieldKey]}
                                     onChange={(val) => handleAttributeChange(field.fieldKey, val)}
                                     disabled={loading}
+                                    error={attributeErrors[field.fieldKey]}
                                 />
                             ))}
                         </div>

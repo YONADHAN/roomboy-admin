@@ -1,4 +1,4 @@
-import { Formik, Form, Field } from 'formik'
+import { Formik, Form, Field, type FieldProps } from 'formik'
 import { signinValidationSchema } from '@/validations/auth/auth.yup'
 import { useSignin } from '@/hooks/useAuth'
 import { Input } from '@/components/ui/input'
@@ -30,7 +30,7 @@ export default function Signin() {
             <Form className='space-y-6'>
               <div className='space-y-4'>
                 <Field name='email'>
-                  {({ field }: any) => (
+                  {({ field }: FieldProps) => (
                     <Input
                       {...field}
                       type='email'
@@ -42,7 +42,7 @@ export default function Signin() {
                 </Field>
 
                 <Field name='password'>
-                  {({ field }: any) => (
+                  {({ field }: FieldProps) => (
                     <Input
                       {...field}
                       type='password'

@@ -41,6 +41,7 @@ function Button({
   variant = "default",
   size = "default",
   asChild = false,
+  type,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
@@ -54,9 +55,11 @@ function Button({
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
+      // Default to "button" so buttons inside forms never submit by accident.
+      type={asChild ? type : (type ?? "button")}
       {...props}
     />
   )
 }
 
-export { Button, buttonVariants }
+export { Button }

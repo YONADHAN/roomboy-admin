@@ -1,6 +1,6 @@
-import { Formik, Form, Field } from 'formik'
+import { Formik, Form, Field, type FieldProps } from 'formik'
 import * as Yup from 'yup'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { changePasswordApi, logoutApi } from '@/services/auth.service'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -9,12 +9,14 @@ import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
 import { useDispatch } from 'react-redux'
 import { clearUser } from '@/store/auth.slice'
+import { getErrorMessage } from '@/api/errors'
 
 const changePasswordSchema = Yup.object().shape({
     currentPassword: Yup.string()
         .required('Current password is required'),
     newPassword: Yup.string()
-        .min(6, 'Password must be at least 6 characters')
+        .min(8, 'Password must be at least 8 characters')
+        .max(72, 'Password must be at most 72 characters')
         .required('New password is required')
         .notOneOf([Yup.ref('currentPassword')], 'New password must be different from current password'),
     confirmPassword: Yup.string()
@@ -25,23 +27,24 @@ const changePasswordSchema = Yup.object().shape({
 const ChangePassword = () => {
     const navigate = useNavigate()
     const dispatch = useDispatch()
+    const queryClient = useQueryClient()
 
     const { mutate, isPending } = useMutation({
         mutationFn: changePasswordApi,
         onSuccess: async () => {
-            toast.success('Password changed successfully. Please login again.')
-            // Logout user
+            toast.success('Password changed successfully. Please sign in again.')
+            // The API already revoked every session; this just makes sure cookies are gone.
             try {
                 await logoutApi()
             } catch (e) {
                 console.error('Logout failed', e)
             }
             dispatch(clearUser())
+            queryClient.clear()
             navigate('/signin')
         },
-        onError: (error: any) => {
-            const message = error.response?.data?.message || 'Failed to change password'
-            toast.error(message)
+        onError: (error: unknown) => {
+            toast.error(getErrorMessage(error, 'Failed to change password'))
         },
     })
 
@@ -69,7 +72,7 @@ const ChangePassword = () => {
                         <Form className='space-y-6'>
                             <div className='space-y-4'>
                                 <Field name='currentPassword'>
-                                    {({ field }: any) => (
+                                    {({ field }: FieldProps) => (
                                         <Input
                                             {...field}
                                             type='password'
@@ -83,7 +86,7 @@ const ChangePassword = () => {
                                 <div className='pt-2 border-t border-slate-100 dark:border-neutral-800'></div>
 
                                 <Field name='newPassword'>
-                                    {({ field }: any) => (
+                                    {({ field }: FieldProps) => (
                                         <Input
                                             {...field}
                                             type='password'
@@ -95,7 +98,7 @@ const ChangePassword = () => {
                                 </Field>
 
                                 <Field name='confirmPassword'>
-                                    {({ field }: any) => (
+                                    {({ field }: FieldProps) => (
                                         <Input
                                             {...field}
                                             type='password'

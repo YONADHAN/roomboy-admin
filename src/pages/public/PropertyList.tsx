@@ -5,12 +5,13 @@ import { useFieldDefinitions } from '@/hooks/usePublicProperties';
 import { PropertyCard } from '@/components/public/PropertyCard';
 import { DynamicFilters } from '@/components/public/DynamicFilters';
 import { useDebounce } from '@/hooks/useDebounce';
+import type { FilterValue } from '@/services/public-property.service';
 
 export const PropertyList = () => {
     const navigate = useNavigate();
     const [, setSearchParams] = useSearchParams();
 
-    const [filters, setFilters] = useState<Record<string, any>>({});
+    const [filters, setFilters] = useState<Record<string, FilterValue | undefined>>({});
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState('');
     const [city, setCity] = useState('');
@@ -46,18 +47,18 @@ export const PropertyList = () => {
 
         Object.entries(filters).forEach(([key, value]) => {
             if (value !== undefined && value !== '') {
-                params[key] = String(value);
+                params[key] = Array.isArray(value) ? value.join(',') : String(value);
             }
         });
 
         setSearchParams(params);
-    }, [filters, debouncedSearch, debouncedCity, debouncedLocality, page]);
+    }, [filters, debouncedSearch, debouncedCity, debouncedLocality, page, setSearchParams]);
 
     const handlePropertyClick = (slug: string) => {
         navigate(`/listings/${slug}`);
     };
 
-    const handleFilterChange = (newFilters: Record<string, any>) => {
+    const handleFilterChange = (newFilters: Record<string, FilterValue | undefined>) => {
         setFilters(newFilters);
         setPage(1); // Reset to first page when filters change
     };
@@ -146,7 +147,7 @@ export const PropertyList = () => {
                                 </div>
 
                                 {/* Pagination */}
-                                {data.pagination.totalPages > 1 && (
+                                {data.meta.totalPages > 1 && (
                                     <div className="flex justify-center items-center gap-4">
                                         <button
                                             onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -156,11 +157,11 @@ export const PropertyList = () => {
                                             Previous
                                         </button>
                                         <span className="text-sm text-gray-700">
-                                            Page {data.pagination.page} of {data.pagination.totalPages}
+                                            Page {data.meta.page} of {data.meta.totalPages}
                                         </span>
                                         <button
-                                            onClick={() => setPage((p) => Math.min(data.pagination.totalPages, p + 1))}
-                                            disabled={page === data.pagination.totalPages}
+                                            onClick={() => setPage((p) => Math.min(data.meta.totalPages, p + 1))}
+                                            disabled={page === data.meta.totalPages}
                                             className="px-4 py-2 border rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
                                         >
                                             Next
@@ -170,7 +171,7 @@ export const PropertyList = () => {
 
                                 {/* Results Count */}
                                 <p className="text-center text-sm text-gray-600 mt-4">
-                                    Showing {data.data.length} of {data.pagination.total} properties
+                                    Showing {data.data.length} of {data.meta.total} properties
                                 </p>
                             </>
                         )}
