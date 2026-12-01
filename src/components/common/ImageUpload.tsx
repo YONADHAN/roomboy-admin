@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
-import { uploadImageToCloudinary } from '@/services/upload.service'
+import { isAxiosError } from 'axios'
+import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, discardUpload, uploadImage } from '@/services/upload.service'
+import { getErrorMessage } from '@/api/errors'
 import { toast } from 'react-hot-toast'
 
 interface ImageUploadProps {
@@ -18,8 +20,10 @@ interface ActiveUpload {
     progress: number // Just a placeholder for now, since simple fetch/axios doesn't always track perfectly without config
 }
 
-const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_SIZE_BYTES = 5 * 1024 * 1024
+
+// Local ids for in-progress uploads. (crypto.randomUUID only exists on HTTPS/localhost.)
+let uploadCounter = 0
+const nextUploadId = () => `upload-${Date.now()}-${++uploadCounter}`
 
 const ImageUpload = ({
     images,
@@ -31,6 +35,21 @@ const ImageUpload = ({
     const [activeUploads, setActiveUploads] = useState<ActiveUpload[]>([])
     const fileInputRef = useRef<HTMLInputElement>(null)
     const previewsRef = useRef<Set<string>>(new Set())
+    // Images uploaded in this session (url -> upload id). Removing one of them before the
+    // property is saved deletes it right away; saved images are released by the API on save.
+    const sessionUploadsRef = useRef<Map<string, string>>(new Map())
+
+    const handleRemove = (url: string) => {
+        onRemove(url)
+        const uploadId = sessionUploadsRef.current.get(url)
+        if (!uploadId) return
+        sessionUploadsRef.current.delete(url)
+        discardUpload(uploadId).catch((error: unknown) => {
+            // 409: already saved on a property; it is released when the property is saved.
+            if (isAxiosError(error) && error.response?.status === 409) return
+            console.warn('Could not delete the removed image; the server cleanup will remove it', error)
+        })
+    }
 
     // Release any object URLs still alive when the component unmounts.
     useEffect(() => {
@@ -52,16 +71,16 @@ const ImageUpload = ({
 
         // Start uploads
         files.forEach((file) => {
-            if (!ACCEPTED_TYPES.includes(file.type)) {
+            if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
                 toast.error(`${file.name}: only JPG, PNG and WEBP images are allowed`)
                 return
             }
-            if (file.size > MAX_SIZE_BYTES) {
+            if (file.size > MAX_IMAGE_BYTES) {
                 toast.error(`${file.name}: file is larger than 5MB`)
                 return
             }
 
-            const uploadId = crypto.randomUUID()
+            const uploadId = nextUploadId()
             const previewUrl = URL.createObjectURL(file)
             previewsRef.current.add(previewUrl)
 
@@ -75,9 +94,10 @@ const ImageUpload = ({
             onUploadStart()
 
             // 3. Perform Upload
-            uploadImageToCloudinary(file)
-                .then((url) => {
+            uploadImage(file)
+                .then(({ url, uploadId: serverUploadId }) => {
                     // Success
+                    sessionUploadsRef.current.set(url, serverUploadId)
                     onUploadSuccess(url)
                     // Remove from active uploads
                     setActiveUploads((prev) => prev.filter((u) => u.id !== uploadId))
@@ -90,7 +110,7 @@ const ImageUpload = ({
                     // Remove from active uploads (or keep with error state if we wanted retry, but simpler to remove)
                     setActiveUploads((prev) => prev.filter((u) => u.id !== uploadId))
                     releasePreview(previewUrl)
-                    toast.error(`Failed to upload ${file.name}`)
+                    toast.error(`${file.name}: ${getErrorMessage(error)}`)
                 })
         })
     }
@@ -109,7 +129,7 @@ const ImageUpload = ({
                         />
                         <button
                             type="button"
-                            onClick={() => onRemove(url)}
+                            onClick={() => handleRemove(url)}
                             className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Remove Image"
                         >

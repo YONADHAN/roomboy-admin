@@ -5,7 +5,9 @@ import { clearUser } from '@/store/auth.slice'
 import type { ApiErrorBody } from './errors'
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000', // backend
+  // Production builds fail in vite.config.ts when VITE_API_BASE_URL is missing,
+  // so the localhost fallback can only apply during local development.
+  baseURL: import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5000' : undefined),
   withCredentials: true, // REQUIRED: auth uses HttpOnly cookies
   timeout: 20_000,
 })
